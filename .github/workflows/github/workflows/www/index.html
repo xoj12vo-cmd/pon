@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ดูแลพันธุ์ไม้</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Sarabun', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background-color: #f0fdf4; color: #14532d; display: flex; flex-direction: column; height: 100vh; }
+    header { background: linear-gradient(135deg, #15803d, #16a34a); color: white; padding: 20px 16px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    header h1 { margin: 0; font-size: 22px; }
+    header p { margin: 4px 0 0; font-size: 13px; opacity: 0.9; }
+    .form-card { background: white; padding: 14px; border-bottom: 1px solid #dcfce7; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; gap: 8px; }
+    input[type="text"], input[type="number"], select { padding: 10px 12px; border: 1.5px solid #bbf7d0; border-radius: 10px; font-size: 15px; outline: none; background: #f8fafc; }
+    input:focus, select:focus { border-color: #16a34a; background: white; }
+    .name-input { flex: 1; }
+    .days-input { width: 105px; }
+    button.add-btn { background: #16a34a; color: white; border: none; padding: 11px; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+    button.add-btn:active { background: #15803d; }
+    .plant-list { flex: 1; overflow-y: auto; padding: 14px; list-style: none; margin: 0; }
+    .plant-card { background: white; padding: 14px; border-radius: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(22,163,74,0.08); border-left: 5px solid #16a34a; }
+    .plant-card.due { border-left-color: #ef4444; background: #fef2f2; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .plant-name { font-size: 18px; font-weight: 700; color: #14532d; }
+    .plant-meta { font-size: 13px; color: #4b5563; margin-top: 4px; }
+    .status-badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-top: 6px; }
+    .status-ok { background: #dcfce7; color: #15803d; }
+    .status-due { background: #fee2e2; color: #dc2626; }
+    .card-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .water-btn { flex: 1; background: #0ea5e9; color: white; border: none; padding: 8px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .water-btn:active { background: #0284c7; }
+    .del-btn { background: #fee2e2; color: #dc2626; border: none; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .empty { text-align: center; color: #64748b; margin-top: 40px; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌿 ดูแลพันธุ์ไม้</h1>
+    <p id="summary">ยังไม่มีรายการต้นไม้</p>
+  </header>
+
+  <div class="form-card">
+    <div class="row">
+      <input type="text" id="plantName" class="name-input" placeholder="ชื่อต้นไม้ เช่น มอนสเตอร่า, แคคตัส" />
+      <input type="number" id="waterEvery" class="days-input" placeholder="ทุกกี่วัน" min="1" value="3" />
+    </div>
+    <input type="text" id="plantNote" placeholder="หมายเหตุ (เช่น ชอบแดดรำไร, ใส่ปุ๋ยเดือนละครั้ง)" />
+    <button class="add-btn" onclick="addPlant()">+ เพิ่มพันธุ์ไม้</button>
+  </div>
+
+  <ul class="plant-list" id="plantList"></ul>
+
+  <script>
+    let plants = JSON.parse(localStorage.getItem('my_plant_care_list')) || [];
+
+    function daysSince(dateStr) {
+      const now = new Date();
+      now.setHours(0,0,0,0);
+      const past = new Date(dateStr);
+      past.setHours(0,0,0,0);
+      return Math.floor((now - past) / (1000 * 60 * 60 * 24));
+    }
+
+    function saveAndRender() {
+      localStorage.setItem('my_plant_care_list', JSON.stringify(plants));
+      const list = document.getElementById('plantList');
+      const summary = document.getElementById('summary');
+      list.innerHTML = '';
+
+      if (plants.length === 0) {
+        list.innerHTML = '<div class="empty">ยังไม่มีข้อมูลพันธุ์ไม้ เริ่มเพิ่มด้านบนได้เลย</div>';
+        summary.innerText = 'ยังไม่มีรายการต้นไม้';
+        return;
+      }
+
+      let dueCount = 0;
+      plants.forEach((p, index) => {
+        const diff = daysSince(p.lastWatered);
+        const daysLeft = p.waterEvery - diff;
+        const isDue = daysLeft <= 0;
+        if (isDue) dueCount++;
+
+        const li = document.createElement('li');
+        li.className = 'plant-card' + (isDue ? ' due' : '');
+        li.innerHTML = `
+          <div class="card-top">
+            <div>
+              <div class="plant-name">🌱 ${escapeHtml(p.name)}</div>
+              <div class="plant-meta">รดน้ำทุก ${p.waterEvery} วัน ${p.note ? '• ' + escapeHtml(p.note) : ''}</div>
+              <div class="plant-meta">รดน้ำล่าสุด: ${p.lastWatered} (${diff === 0 ? 'วันนี้' : diff + ' วันที่แล้ว'})</div>
+              <span class="status-badge ${isDue ? 'status-due' : 'status-ok'}">
+                ${isDue ? '⚠️ ถึงเวลารดน้ำแล้ว!' : '✅ อีก ' + daysLeft + ' วันรดน้ำ'}
+              </span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="water-btn" onclick="waterNow(${index})">💧 รดน้ำวันนี้</button>
+            <button class="del-btn" onclick="deletePlant(${index})">ลบ</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+
+      summary.innerText = `ทั้งหมด ${plants.length} ต้น • ต้องรดน้ำวันนี้ ${dueCount} ต้น`;
+    }
+
+    function addPlant() {
+      const name = document.getElementById('plantName').value.trim();
+      const waterEvery = parseInt(document.getElementById('waterEvery').value) || 3;
+      const note = document.getElementById('plantNote').value.trim();
+      if (!name) return alert('กรุณากรอกชื่อต้นไม้');
+
+      const today = new Date().toISOString().split('T')[0];
+      plants.unshift({ name, waterEvery, note, lastWatered: today });
+      document.getElementById('plantName').value = '';
+      document.getElementById('plantNote').value = '';
+      saveAndRender();
+    }
+
+    function waterNow(index) {
+      plants[index].lastWatered = new Date().toISOString().split('T')[0];
+      saveAndRender();
+    }
+
+    function deletePlant(index) {
+      if (confirm('ต้องการลบต้นไม้นี้ออกจากรายการใช่ไหม?')) {
+        plants.splice(index, 1);
+        saveAndRender();
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    saveAndRender();
+  </script>
+</body>
+</html>
