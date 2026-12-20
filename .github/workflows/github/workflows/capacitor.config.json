@@ -1,0 +1,6 @@
+{
+  "appId": "com.plantcare.app",
+  "appName": "ดูแลพันธุ์ไม้",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
